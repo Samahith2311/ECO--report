@@ -132,7 +132,7 @@ One complaint has many interventions and many status history rows. Both child ta
    ```
 
    Use your own address. Sign in at `/admin/login` after this (an existing session needs a fresh sign-in to pick up the role).
-5. Start the app: `npm run dev` and open http://localhost:3000.
+5. Start the app: `npm run dev` while developing, or `npm run build` and then `npm start` for a production run. Open the address printed in the terminal. To put it online, see Deploying below.
 
 ## Scripts
 
