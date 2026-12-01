@@ -165,6 +165,7 @@ You need Node.js 22 (22.18 or newer) and a free [Neon](https://neon.tech) accoun
 - `npm run db:schema`: creates the tables, triggers and functions from `db/schema.sql`
 - `npm run db:seed`: loads the sample data from `db/seed.sql`
 - `npm run db:create-admin`: creates an admin, or sets a new password for one
+- `npm run db:reset-admin-password`: sets a new password for an existing admin only (asks for the email and the new password, hidden)
 
 The `db:*` scripts read `DATABASE_URL` from `.env.local` (or from the environment).
 

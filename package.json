@@ -10,7 +10,8 @@
     "check:stats": "node scripts/check-stats.mjs",
     "db:schema": "node --env-file-if-exists=.env.local scripts/db-run.mjs db/schema.sql",
     "db:seed": "node --env-file-if-exists=.env.local scripts/db-run.mjs db/seed.sql",
-    "db:create-admin": "node --env-file-if-exists=.env.local scripts/create-admin.mjs"
+    "db:create-admin": "node --env-file-if-exists=.env.local scripts/create-admin.mjs",
+    "db:reset-admin-password": "node --env-file-if-exists=.env.local scripts/create-admin.mjs --reset"
   },
   "engines": {
     "node": "22.x"
