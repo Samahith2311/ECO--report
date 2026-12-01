@@ -159,7 +159,7 @@ See `docs/requirements-check.md` for the full requirements check and a longer li
 
 ## Documentation
 
-The `docs/` folder holds the project documents (Word files, each with a PDF copy):
+The `docs/` folder holds the project documents (Word and PowerPoint files):
 
 - `EcoReport_Project_Documentation.docx`: full project report (objectives, architecture, database design, security, testing, deployment guide, limitations).
 - `EcoReport_User_Guide.docx`: step-by-step guide for citizens and admins, with screenshots and common questions.
