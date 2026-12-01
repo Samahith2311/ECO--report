@@ -156,3 +156,12 @@ This is a course prototype. The shortcuts that matter:
 - The dashboard reads at most the newest 5000 complaints and totals them in the app. The admin table shows the newest 500 with no paging.
 
 See `docs/requirements-check.md` for the full requirements check and a longer list of limitations.
+
+## Documentation
+
+The `docs/` folder holds the project documents (Word files, each with a PDF copy):
+
+- `EcoReport_Project_Documentation.docx`: full project report (objectives, architecture, database design, security, testing, deployment guide, limitations).
+- `EcoReport_User_Guide.docx`: step-by-step guide for citizens and admins, with screenshots and common questions.
+- `EcoReport_Presentation.pptx`: slides for the project presentation, with speaker notes.
+- `requirements-check.md`: every assignment requirement with its status and evidence.
