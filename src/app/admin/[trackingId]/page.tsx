@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { pool } from "@/lib/db";
 import StatusBadge from "@/components/ui/status-badge";
 import Timeline from "@/components/ui/timeline";
 import { Icon, type IconName } from "@/components/ui/icons";
@@ -36,23 +37,21 @@ function contactHref(contact: string) {
 
 export default async function AdminComplaintPage({ params }: PageProps<"/admin/[trackingId]">) {
   const { trackingId } = await params;
-  const supabase = await requireAdmin();
+  await requireAdmin();
 
-  const { data: complaint } = await supabase
-    .from("complaints")
-    .select("*")
-    .eq("tracking_id", trackingId)
-    .maybeSingle<Complaint>();
+  const {
+    rows: [complaint],
+  } = await pool.query<Complaint>("select * from complaints where tracking_id = $1", [trackingId]);
   if (!complaint) notFound();
 
-  const [{ data: interventions }, { data: history }] = await Promise.all([
-    supabase.from("interventions").select("*").eq("complaint_id", complaint.id)
-      .order("intervention_date").order("created_at").returns<Intervention[]>(),
-    supabase.from("status_history").select("*").eq("complaint_id", complaint.id)
-      .order("changed_at").returns<History[]>(),
+  const [{ rows: actions }, { rows: history }] = await Promise.all([
+    pool.query<Intervention>(
+      "select * from interventions where complaint_id = $1 order by intervention_date, created_at",
+      [complaint.id],
+    ),
+    pool.query<History>("select * from status_history where complaint_id = $1 order by changed_at", [complaint.id]),
   ]);
 
-  const actions = interventions ?? [];
   const href = contactHref(complaint.reporter_contact);
   const hasPin = complaint.latitude !== null && complaint.longitude !== null;
 
@@ -86,7 +85,7 @@ export default async function AdminComplaintPage({ params }: PageProps<"/admin/[
             </div>
             <h3 className="mt-6 border-t border-line pt-5 font-sans text-sm font-semibold text-muted">History</h3>
             <div className="mt-4">
-              <Timeline history={history ?? []} current={complaint.status} />
+              <Timeline history={history} current={complaint.status} />
             </div>
           </section>
 

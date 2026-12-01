@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { pool } from "@/lib/db";
+import { connection } from "next/server";
 import { computeStats } from "@/lib/stats";
 import { STATUSES, STATUS_STYLE, type ComplaintStatus, type PublicComplaint } from "@/lib/complaints";
 import PageHeader from "@/components/ui/page-header";
@@ -19,8 +20,15 @@ const fmtAvg = (days: number | null) =>
 const share = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_public_complaints");
+  await connection(); // live numbers: render per request, not once at build time
+  let rows: PublicComplaint[] = [];
+  let error = false;
+  try {
+    ({ rows } = await pool.query<PublicComplaint>("select * from get_public_complaints()"));
+  } catch (e) {
+    console.error("Dashboard query failed:", e);
+    error = true;
+  }
 
   const header = (
     <PageHeader
@@ -46,7 +54,6 @@ export default async function DashboardPage() {
     );
   }
 
-  const rows = (data ?? []) as PublicComplaint[];
   const stats = computeStats(rows);
   const pins = rows.filter((r) => r.latitude !== null && r.longitude !== null);
   const topMax = stats.topLocations[0]?.count ?? 1;

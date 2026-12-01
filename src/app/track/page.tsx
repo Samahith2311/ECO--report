@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { pool } from "@/lib/db";
 import PageHeader from "@/components/ui/page-header";
 import StatusBadge from "@/components/ui/status-badge";
 import Timeline from "@/components/ui/timeline";
@@ -50,10 +50,16 @@ export default async function TrackPage({ searchParams }: PageProps<"/track">) {
   let result: Tracked | null = null;
   let failed = false;
   if (trackingId) {
-    const supabase = await createClient();
-    const { data, error } = await supabase.rpc("get_complaint_by_tracking_id", { p_tracking_id: trackingId });
-    if (error) failed = true;
-    else result = data as Tracked | null;
+    try {
+      const { rows } = await pool.query<{ data: Tracked | null }>(
+        "select get_complaint_by_tracking_id($1) as data",
+        [trackingId],
+      );
+      result = rows[0].data;
+    } catch (e) {
+      console.error("Track query failed:", e);
+      failed = true;
+    }
   }
 
   return (

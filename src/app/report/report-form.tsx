@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { submitComplaint } from "./actions";
 import { TYPES, TYPE_ICON, fmtDate, type ComplaintType } from "@/lib/complaints";
 import { Icon } from "@/components/ui/icons";
 import Toast from "@/components/ui/toast";
@@ -147,31 +147,30 @@ export default function ReportForm() {
 
     setSubmitError(null);
     setBusy(true);
-    const supabase = createClient();
     try {
-      const { data, error } = await supabase.rpc("submit_complaint", {
-        p_type: values.type,
-        p_description: values.description,
-        p_location_text: values.location,
-        p_latitude: coords?.lat ?? null,
-        p_longitude: coords?.lng ?? null,
-        p_date: values.date || null, // empty -> the database uses today
-        p_reporter_name: values.name,
-        p_reporter_contact: values.contact,
+      const result = await submitComplaint({
+        type: values.type,
+        description: values.description,
+        location: values.location,
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
+        date: values.date || null, // empty -> the database uses today
+        name: values.name,
+        contact: values.contact,
       });
-      if (error) {
+      if ("errorCode" in result) {
         // Friendly messages only: the raw database error is never shown.
         setSubmitError(
-          error.code === "23514"
+          result.errorCode === "23514"
             ? "Some details are too short or too long. Please go back and check each step."
-            : error.code === "22023"
+            : result.errorCode === "22023"
               ? "The date can't be in the future. Please go back and change it."
               : "We couldn't send your report. Please check your connection and try again. Your answers are kept.",
         );
         return;
       }
       moved.current = true;
-      setTrackingId(data as string);
+      setTrackingId(result.trackingId);
     } catch {
       setSubmitError("We couldn't send your report. Please check your connection and try again. Your answers are kept.");
     } finally {

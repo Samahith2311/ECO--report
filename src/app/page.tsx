@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { pool } from "@/lib/db";
+import { connection } from "next/server";
 import { computeStats, type Stats } from "@/lib/stats";
 import type { PublicComplaint } from "@/lib/complaints";
 import { Icon, type IconName } from "@/components/ui/icons";
@@ -25,10 +26,14 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 
 // Landing page: hero with the two main actions, live counters, and "how it works".
 export default async function Home() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_public_complaints");
+  await connection(); // live numbers: render per request, not once at build time
   // If the lookup fails we show an error with a retry button, never fake "0" counters.
-  const stats = !error && data ? computeStats(data as PublicComplaint[]) : null;
+  let stats: Stats | null = null;
+  try {
+    stats = computeStats((await pool.query<PublicComplaint>("select * from get_public_complaints()")).rows);
+  } catch (e) {
+    console.error("Landing stats query failed:", e);
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4">

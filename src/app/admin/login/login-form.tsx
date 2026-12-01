@@ -1,43 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useActionState, useState } from "react";
 import { Icon } from "@/components/ui/icons";
+import { login } from "./actions";
 
+// The password is checked on the server (login action); on success it sets the session cookie and redirects.
 export default function LoginForm() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [state, formAction, busy] = useActionState(login, null);
+  const error = state?.error ?? null;
   const [showPassword, setShowPassword] = useState(false);
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    const f = new FormData(e.currentTarget);
-    const supabase = createClient();
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email: String(f.get("email")),
-      password: String(f.get("password")),
-    });
-    if (authError) {
-      setError("Wrong email or password.");
-      setBusy(false);
-      return;
-    }
-    if (data.user.app_metadata?.role !== "admin") {
-      await supabase.auth.signOut();
-      setError("This account is not an admin account.");
-      setBusy(false);
-      return;
-    }
-    router.replace("/admin");
-    router.refresh(); // re-run server components now that the session cookie exists
-  }
-
   return (
-    <form onSubmit={onSubmit} className="card mt-6 space-y-5 sm:p-8">
+    <form action={formAction} className="card mt-6 space-y-5 sm:p-8">
       <div>
         <label htmlFor="email" className="label">
           Email
@@ -49,6 +23,7 @@ export default function LoginForm() {
           inputMode="email"
           required
           autoComplete="username"
+          defaultValue={state?.email} // the form resets after each try; keep the email typed
           aria-describedby={error ? "login-error" : undefined}
           className="field"
         />

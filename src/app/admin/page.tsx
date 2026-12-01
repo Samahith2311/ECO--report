@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
+import { pool } from "@/lib/db";
 import { TYPES, STATUSES, STATUS_STYLE, type ComplaintStatus } from "@/lib/complaints";
 import PageHeader from "@/components/ui/page-header";
 import RetryButton from "@/components/ui/retry-button";
@@ -23,26 +24,33 @@ const filterHref = (status?: string, type?: string) => {
 };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
-  const supabase = await requireAdmin();
+  await requireAdmin();
   const sp = await searchParams;
   const status = first(sp.status);
   const type = first(sp.type);
 
-  // shortcut: newest 500 rows, no pagination; add paging if the table outgrows it.
-  let query = supabase
-    .from("complaints")
-    .select("tracking_id, complaint_type, location_text, complaint_date, status, reporter_name")
-    .order("created_at", { ascending: false })
-    .limit(500);
   // Query-string values are untrusted: only filter on known enum values.
-  if (status && Object.hasOwn(STATUSES, status)) query = query.eq("status", status);
-  if (type && Object.hasOwn(TYPES, type)) query = query.eq("complaint_type", type);
-  const { data, error } = await query;
-  const rows = (data ?? []) as AdminRow[];
-
   const activeStatus = status && Object.hasOwn(STATUSES, status) ? status : undefined;
   const activeType = type && Object.hasOwn(TYPES, type) ? type : undefined;
   const filtered = Boolean(activeStatus || activeType);
+
+  // shortcut: newest 500 rows, no pagination; add paging if the table outgrows it.
+  let rows: AdminRow[] = [];
+  let error = false;
+  try {
+    ({ rows } = await pool.query<AdminRow>(
+      `select tracking_id, complaint_type, location_text, complaint_date, status, reporter_name
+       from complaints
+       where ($1::complaint_status_enum is null or status = $1)
+         and ($2::complaint_type_enum is null or complaint_type = $2)
+       order by created_at desc
+       limit 500`,
+      [activeStatus ?? null, activeType ?? null],
+    ));
+  } catch (e) {
+    console.error("Admin list query failed:", e);
+    error = true;
+  }
 
   const chip = "inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors sm:px-4";
 
