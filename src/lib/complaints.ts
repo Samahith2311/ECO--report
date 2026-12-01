@@ -1,6 +1,6 @@
 import type { IconName } from "@/components/ui/icons";
 
-// Shared labels/colours for the two DB enums (see supabase/migrations/*_init_ecoreport.sql).
+// Shared labels/colours for the two DB enums (see db/schema.sql).
 export const TYPES = {
   air_pollution: "Air pollution",
   water_pollution: "Water pollution",
