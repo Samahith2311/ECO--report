@@ -23,7 +23,6 @@ type Complaint = {
   status: ComplaintStatus;
   reporter_name: string;
   reporter_contact: string;
-  photo_url: string | null;
 };
 type Intervention = { id: string; action_taken: string; department: string; intervention_date: string; remarks: string | null };
 type History = { id: string; old_status: ComplaintStatus | null; new_status: ComplaintStatus; changed_at: string };
@@ -141,17 +140,6 @@ export default async function AdminComplaintPage({ params }: PageProps<"/admin/[
             <p className="mt-5 border-t border-line pt-5 text-base leading-relaxed whitespace-pre-line">
               {complaint.description}
             </p>
-            {complaint.photo_url && (
-              <a href={complaint.photo_url} target="_blank" rel="noopener noreferrer" className="group mt-5 block w-fit rounded-lg">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={complaint.photo_url} alt="Photo sent with the complaint" className="max-h-72 rounded-lg border border-line" />
-                <span className="mt-2 flex items-center gap-1.5 text-sm font-medium text-brand-700 group-hover:underline">
-                  Open full photo
-                  <Icon name="external" className="h-4 w-4" />
-                  <span className="sr-only">(opens in a new tab)</span>
-                </span>
-              </a>
-            )}
           </section>
 
           <section aria-labelledby="actions-heading" className="card">

@@ -9,7 +9,7 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "clipboard",
     title: "Report the problem",
-    text: "Pick the type, describe what you see and say where it is. Add a photo if you have one.",
+    text: "Pick the type, describe what you see and say where it is.",
   },
   {
     icon: "send",

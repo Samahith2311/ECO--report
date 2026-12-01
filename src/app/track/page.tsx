@@ -28,7 +28,6 @@ type Tracked = {
     location_text: string;
     complaint_date: string;
     status: ComplaintStatus;
-    photo_url: string | null;
   };
   interventions: { action_taken: string; department: string; intervention_date: string; remarks: string | null }[];
   history: { old_status: ComplaintStatus | null; new_status: ComplaintStatus; changed_at: string }[];
@@ -161,19 +160,6 @@ function Result({ data }: { data: Tracked }) {
         </dl>
 
         <p className="mt-5 border-t border-line pt-5 text-base leading-relaxed whitespace-pre-line">{c.description}</p>
-
-        {c.photo_url && (
-          <a href={c.photo_url} target="_blank" rel="noopener noreferrer" className="group mt-5 block w-fit rounded-lg">
-            {/* plain <img>: the photo can live on any host, so next/image would need a host allow-list */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={c.photo_url} alt="Photo sent with the complaint" className="max-h-72 rounded-lg border border-line" />
-            <span className="mt-2 flex items-center gap-1.5 text-sm font-medium text-brand-700 group-hover:underline">
-              Open full photo
-              <Icon name="external" className="h-4 w-4" />
-              <span className="sr-only">(opens in a new tab)</span>
-            </span>
-          </a>
-        )}
       </section>
 
       <div className="grid gap-6 md:grid-cols-[0.9fr_1.1fr]">

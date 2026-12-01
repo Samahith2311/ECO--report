@@ -7,9 +7,6 @@ import { TYPES, TYPE_ICON, fmtDate, type ComplaintType } from "@/lib/complaints"
 import { Icon } from "@/components/ui/icons";
 import Toast from "@/components/ui/toast";
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // same limit as the storage bucket
-const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
 type Values = {
   type: ComplaintType | "";
   description: string;
@@ -19,7 +16,7 @@ type Values = {
   contact: string;
 };
 type Field = keyof Values;
-type Errors = Partial<Record<Field | "photo", string>>;
+type Errors = Partial<Record<Field, string>>;
 
 const EMPTY: Values = { type: "", description: "", location: "", date: "", name: "", contact: "" };
 
@@ -72,8 +69,6 @@ export default function ReportForm() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [trackingId, setTrackingId] = useState<string | null>(null);
@@ -86,13 +81,6 @@ export default function ReportForm() {
   useEffect(() => {
     if (moved.current) headingRef.current?.focus();
   }, [step, trackingId]);
-
-  // Free the photo preview's memory when it is replaced or the form goes away.
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
 
   function goTo(next: number) {
     moved.current = true;
@@ -149,28 +137,6 @@ export default function ReportForm() {
     );
   }
 
-  function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // allow choosing the same file again after removing it
-    if (!file) return;
-    if (!PHOTO_TYPES.includes(file.type)) {
-      setErrors((x) => ({ ...x, photo: "Please choose a JPG, PNG or WebP image." }));
-      return;
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      setErrors((x) => ({ ...x, photo: "This photo is larger than 5 MB. Please choose a smaller one." }));
-      return;
-    }
-    setErrors((x) => ({ ...x, photo: undefined }));
-    setPhoto(file);
-    setPreview(URL.createObjectURL(file));
-  }
-
-  function removePhoto() {
-    setPhoto(null);
-    setPreview(null);
-  }
-
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!checkStep(step)) return;
@@ -183,19 +149,6 @@ export default function ReportForm() {
     setBusy(true);
     const supabase = createClient();
     try {
-      let photoUrl: string | null = null;
-      if (photo) {
-        const path = `${crypto.randomUUID()}.${photo.type.split("/")[1]}`;
-        const up = await supabase.storage.from("complaint-photos").upload(path, photo);
-        if (up.error) {
-          setSubmitError(
-            "We couldn't upload your photo. Try a smaller image, or remove the photo and send the report without it.",
-          );
-          return;
-        }
-        photoUrl = supabase.storage.from("complaint-photos").getPublicUrl(path).data.publicUrl;
-      }
-
       const { data, error } = await supabase.rpc("submit_complaint", {
         p_type: values.type,
         p_description: values.description,
@@ -203,7 +156,6 @@ export default function ReportForm() {
         p_latitude: coords?.lat ?? null,
         p_longitude: coords?.lng ?? null,
         p_date: values.date || null, // empty -> the database uses today
-        p_photo_url: photoUrl,
         p_reporter_name: values.name,
         p_reporter_contact: values.contact,
       });
@@ -241,7 +193,6 @@ export default function ReportForm() {
     setErrors({});
     setCoords(null);
     setGeoError(null);
-    removePhoto();
     setSubmitError(null);
     setTrackingId(null);
     goTo(0);
@@ -453,43 +404,6 @@ export default function ReportForm() {
                 </p>
                 <FieldError id="date-error" message={errors.date} />
               </div>
-
-              <div>
-                <p className="label" id="photo-label">
-                  Photo <Optional />
-                </p>
-                {photo && preview ? (
-                  <div className="flex items-center gap-3 rounded-control border border-line p-2.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
-                    <img src={preview} alt="Preview of the chosen photo" className="h-16 w-16 rounded-lg object-cover" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{photo.name}</p>
-                      <p className="text-sm text-muted">{(photo.size / 1024 / 1024).toFixed(1)} MB</p>
-                    </div>
-                    <button type="button" className="btn btn-ghost" onClick={removePhoto}>
-                      Remove
-                    </button>
-                  </div>
-                ) : (
-                  <label
-                    htmlFor="photo"
-                    className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed border-field p-4 text-center transition-colors hover:border-brand-600 hover:bg-brand-50 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600"
-                  >
-                    <Icon name="camera" className="h-6 w-6 text-brand-600" />
-                    <span className="font-semibold text-brand-700">Add a photo</span>
-                    <span className="text-sm text-muted">JPG, PNG or WebP, up to 5 MB</span>
-                    <input
-                      id="photo"
-                      type="file"
-                      accept={PHOTO_TYPES.join(",")}
-                      onChange={onPhoto}
-                      aria-describedby="photo-error"
-                      className="sr-only"
-                    />
-                  </label>
-                )}
-                <FieldError id="photo-error" message={errors.photo} />
-              </div>
             </>
           )}
 
@@ -557,8 +471,6 @@ export default function ReportForm() {
                   </dd>
                   <dt className="text-muted">Date</dt>
                   <dd>{values.date ? fmtDate(values.date) : "Today"}</dd>
-                  <dt className="text-muted">Photo</dt>
-                  <dd>{photo ? "1 photo attached" : "No photo"}</dd>
                 </dl>
               </div>
             </>
