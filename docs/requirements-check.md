@@ -9,6 +9,10 @@ with the `pg` package and the app's own admin sign-in. Checked against the produ
 (`npm run build`, `npm start`) and the live Neon database, as a public visitor and as a signed-in admin.
 Evidence types: file and line, database column, live test in the browser, or a direct database recount.
 
+**Deployed:** https://eco-report-1f3l.onrender.com/ (Render web service, same Neon database). After the
+deploy, `/`, `/report`, `/track`, `/dashboard` and `/admin/login` answered 200, `/admin` redirected to
+`/admin/login`, and the dashboard showed the seeded numbers (20 total, 7 resolved, 11 still open, 13.0 days).
+
 Status key: **PASS** = met and verified. **PARTIAL** = some of it is missing or not verified. **FAIL** = not met.
 
 ## Results

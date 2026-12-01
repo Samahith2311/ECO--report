@@ -4,6 +4,8 @@ Citizens of Mysuru report environmental problems (air and water pollution, illeg
 
 Built with Next.js 16 (App Router), React 19, Tailwind CSS 4, PostgreSQL on [Neon](https://neon.tech) (through the `pg` package), Recharts and Leaflet. Admin sign-in uses bcrypt password hashes and a signed session cookie (`jose`).
 
+**Live site:** [eco-report-1f3l.onrender.com](https://eco-report-1f3l.onrender.com/) (hosted on Render, database on Neon). Admins sign in at [/admin/login](https://eco-report-1f3l.onrender.com/admin/login).
+
 The project first ran on Supabase and was migrated to Neon; the database design is unchanged.
 
 ## Features
@@ -171,7 +173,7 @@ The `db:*` scripts read `DATABASE_URL` from `.env.local` (or from the environmen
 
 ## Deploying to Render
 
-The app runs as a normal, long-running Node.js server.
+The app runs as a normal, long-running Node.js server. The live copy is at **https://eco-report-1f3l.onrender.com/**, deployed with the steps below.
 
 1. Push the repository to GitHub, then in Render choose **New > Web Service** and connect the repository.
 2. Settings:
@@ -184,7 +186,9 @@ The app runs as a normal, long-running Node.js server.
    - `SESSION_SECRET`: a long random secret (a different one from your local `.env.local`)
 4. Deploy. Run `npm run db:schema`, `npm run db:seed` and `npm run db:create-admin` once from your own computer against the same database; Render does not need to run them.
 
-There is no keep-alive job: when the app has been idle, Neon wakes the database on the next request (the first one can take a moment longer).
+There is no keep-alive job: when the app has been idle, Neon wakes the database on the next request (the first one can take a moment longer). On Render's free plan the web service also sleeps when idle, so the first visit after a quiet period can take up to about a minute.
+
+After a deploy, check that `/`, `/report`, `/track` and `/dashboard` load, and that `/admin` sends you to `/admin/login`. Delete any test complaint afterwards with SQL, for example `delete from complaints where tracking_id = 'ECO-2026-0021';` (its history and actions go with it).
 
 ## Known limits
 
