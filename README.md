@@ -2,11 +2,13 @@
 
 Citizens of Mysuru report environmental problems (air and water pollution, illegal dumping, noise, deforestation), follow each complaint with a tracking ID, and see public statistics. Authorities manage complaints from an admin area.
 
-Built with Next.js 16 (App Router), React 19, Tailwind CSS 4, Supabase (Postgres, Auth, Storage), Recharts and Leaflet.
+Built with Next.js 16 (App Router), React 19, Tailwind CSS 4, PostgreSQL on [Neon](https://neon.tech) (through the `pg` package), Recharts and Leaflet. Admin sign-in uses bcrypt password hashes and a signed session cookie (`jose`).
+
+The project first ran on Supabase and was migrated to Neon; the database design is unchanged.
 
 ## Features
 
-- **Report** a problem in three short steps (the problem, place and time, your details) with inline checks, an optional photo and an optional map pin from the device's current location. The success screen shows a tracking ID with a copy button.
+- **Report** a problem in three short steps (the problem, place and time, your details) with inline checks and an optional map pin from the device's current location. The success screen shows a tracking ID with a copy button.
 - **Track** a complaint by its ID: current status in plain words, a timeline of every status change (with the steps still to come), and the actions the authorities recorded.
 - **Public dashboard**: totals, complaints by status and by type, a monthly trend, average time to resolve, the most reported places and a map.
 - **Admin area**: complaint list with status and type filters and a quick search, and a detail page to change the status, record actions (interventions) and give a reason when a complaint is rejected.
@@ -17,7 +19,7 @@ Built with Next.js 16 (App Router), React 19, Tailwind CSS 4, Supabase (Postgres
 | Route | Who | What it does |
 |---|---|---|
 | `/` | everyone | Intro, the two main actions and live counters |
-| `/report` | everyone | Three-step complaint form (optional photo and location pin). Shows the tracking ID on success |
+| `/report` | everyone | Three-step complaint form (optional location pin). Shows the tracking ID on success |
 | `/track?id=ECO-2026-0001` | everyone | Status, timeline and interventions for one complaint |
 | `/dashboard` | everyone | Complaints by type and status, monthly trend, average time to resolve, top locations, map |
 | `/admin/login` | admins | Email and password sign-in |
@@ -30,7 +32,7 @@ Built with Next.js 16 (App Router), React 19, Tailwind CSS 4, Supabase (Postgres
 
 1. Open the home page and choose **Report a problem**.
 2. **Step 1, The problem:** pick the type (air, water, dumping, noise, deforestation, other) and describe what you see.
-3. **Step 2, Place and time:** type the place (street, area or landmark). Optionally tap **Use my current location** to pin it on the map, pick the date you noticed it (not in the future; empty means today) and add a photo (JPG, PNG or WebP, up to 5 MB).
+3. **Step 2, Place and time:** type the place (street, area or landmark). Optionally tap **Use my current location** to pin it on the map, and pick the date you noticed it (not in the future; empty means today).
 4. **Step 3, Your details:** enter your name and a phone number or email. Only the authorities see these. Check the summary and press **Send report**.
 5. Save the **tracking ID** shown on screen (for example `ECO-2026-0022`) with **Copy tracking ID**.
 6. Any time later, open **Track**, enter the ID and see the current status, the timeline and every action the authorities recorded.
@@ -38,24 +40,26 @@ Built with Next.js 16 (App Router), React 19, Tailwind CSS 4, Supabase (Postgres
 
 ### Admin (authorities)
 
-1. Sign in at `/admin/login` with an admin account (see Setup, step 4).
+1. Sign in at `/admin/login` with an admin account (see Setup, step 5). After 5 wrong tries from the same network, sign-in is paused for 15 minutes.
 2. The **Complaints** list shows the newest complaints first. Filter by status with the chips, by type with the drop-down, or search by tracking ID, place or reporter name.
-3. Open a complaint to see its details, photo, map link and the reporter's private contact.
+3. Open a complaint to see its details, map link and the reporter's private contact.
 4. **Change status**: pick the new status and press **Save status**. Every change is written to the history automatically, and the citizen sees it on the track page.
    - When you pick **Rejected**, you must give a reason and the department. The reason is saved as an action ("Complaint rejected. Reason: ..."), so the citizen can see why.
 5. **Record a new action**: what was done, the department, the date (not in the future; empty means today) and optional remarks. It appears on the citizen's track page straight away.
-6. Use **Sign out** when you are done.
+6. Use **Sign out** when you are done. A session ends by itself after 8 hours.
 
 ## How access works
 
-- A public visitor cannot read or write any table directly. They only call three database functions: `submit_complaint`, `get_complaint_by_tracking_id` and `get_public_complaints`. None of them returns the reporter's name or contact.
-- An admin is a signed-in user whose `app_metadata.role` is `admin`. Row Level Security lets only admins read all complaints, change status and add interventions.
-- `src/proxy.ts` sends anyone who is not an admin away from `/admin/*`. Admin pages and Server Actions check the role again (`src/lib/auth.ts`), and the database enforces it a third time.
+- The browser never talks to the database. Only the Next.js server does, with one connection string (`DATABASE_URL`) and one shared pool (`src/lib/db.ts`, marked `server-only`). Every query is parameterised.
+- Public pages read and write only through three database functions: `submit_complaint`, `get_complaint_by_tracking_id` and `get_public_complaints`. None of them returns the reporter's name or contact. The report form sends its answers to a server action (`src/app/report/actions.ts`) that calls `submit_complaint`.
+- Admins sign in at `/admin/login`. The server checks the email and the bcrypt password hash in the `admins` table, then sets a session cookie: a JWT signed with `SESSION_SECRET` (HS256), `httpOnly`, `sameSite=lax`, `secure` in production, valid for 8 hours. Wrong details always get the same "Invalid email or password." message.
+- `src/proxy.ts` checks the cookie's signature and expiry and sends anyone without a valid one from `/admin` and `/admin/*` to the login page. Every admin page and server action checks the cookie again (`requireAdmin()` in `src/lib/auth.ts`), because a server action is a plain POST request that could skip the page.
+- Only those admin-checked server actions change a status or add an intervention. Their checks (valid status, rejection reason required, no future dates, length limits) run on the server, and the table `CHECK` constraints back them up.
 - Status changes are logged to `status_history` by a database trigger, which is what the timeline shows.
 
 ## Database schema
 
-Everything (tables, triggers, Row Level Security, functions and the photo bucket) is in `supabase/migrations/20261120000000_init_ecoreport.sql`.
+Everything (tables, triggers and functions) is in `db/schema.sql`. Sample data is in `db/seed.sql`.
 
 ```mermaid
 erDiagram
@@ -63,7 +67,7 @@ erDiagram
     complaints ||--o{ status_history : "has status changes"
 ```
 
-One complaint has many interventions and many status history rows. Both child tables point to `complaints.id` with `on delete cascade`, so deleting a complaint also deletes its actions and history.
+One complaint has many interventions and many status history rows. Both child tables point to `complaints.id` with `on delete cascade`, so deleting a complaint also deletes its actions and history. The `admins` table stands on its own.
 
 ### `complaints`
 
@@ -79,7 +83,7 @@ One complaint has many interventions and many status history rows. Both child ta
 | `status` | enum `complaint_status_enum` | `submitted` (default), `under_review`, `action_taken`, `resolved`, `rejected` |
 | `reporter_name` | text | 2 to 100 characters, **private** (admins only) |
 | `reporter_contact` | text | Phone or email, 3 to 100 characters, **private** |
-| `photo_url` | text, optional | Must start with `http(s)://` |
+| `photo_url` | text, optional | Not used yet (see Future scope) |
 | `created_at`, `updated_at` | timestamptz | `updated_at` is refreshed by a trigger |
 
 ### `interventions` (actions taken by the authorities)
@@ -104,58 +108,99 @@ One complaint has many interventions and many status history rows. Both child ta
 | `new_status` | status enum | |
 | `changed_at` | timestamptz | When the change happened |
 
+### `admins`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | Primary key |
+| `email` | text, unique | Stored in lower case |
+| `password_hash` | text | bcrypt hash; the password itself is never stored |
+| `created_at` | timestamptz | |
+
 ### Functions and triggers
 
-- `submit_complaint(...)`: the only way the public creates a complaint; returns the new tracking ID.
+- `submit_complaint(...)`: the only way the public creates a complaint; returns the new tracking ID. Raises error `22023` for a date in the future.
 - `get_complaint_by_tracking_id(id)`: one complaint with its interventions and history, without reporter details.
 - `get_public_complaints()`: anonymised rows for the dashboard and the home page counters.
-- `is_admin()`: true when the signed-in user's `app_metadata.role` is `admin`; used by the RLS policies.
 - Triggers: `set_tracking_id` (builds the ID), `touch_updated_at`, and `log_status_change` (writes `status_history` for every new complaint and status change).
 
 ## Setup
 
+You need Node.js 22 (22.18 or newer) and a free [Neon](https://neon.tech) account.
+
 1. Install dependencies: `npm install`
-2. Create a project at [supabase.com](https://supabase.com). Run `supabase/migrations/20261120000000_init_ecoreport.sql` in the SQL Editor. Optionally run `supabase/seed.sql` for 20 sample complaints around Mysuru.
+2. In the Neon console, create a project (or use an existing one) and open **Connect**. Copy the **pooled** connection string (its host contains `-pooler`).
 3. Copy the example environment file and fill in your own values:
 
    ```bash
    cp .env.local.example .env.local
    ```
 
-   Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from Project Settings, API (use the public anon or "publishable" key). Never put the `service_role` key in this file. `.env.local` is ignored by git; only the example file with placeholders is committed.
-4. Create an admin. In Supabase go to Authentication, Users, Add user (tick auto-confirm), then run this in the SQL Editor:
+   - `DATABASE_URL`: the pooled connection string from step 2. The app always connects with `sslmode=verify-full`.
+   - `SESSION_SECRET`: at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
 
-   ```sql
-   update auth.users
-   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
-   where email = 'admin@example.com';
+   `.env.local` is ignored by git; only the example file with placeholders is committed.
+4. Create the tables and load the sample data (20 complaints around Mysuru). Run each once, on an empty database:
+
+   ```bash
+   npm run db:schema
+   npm run db:seed
    ```
 
-   Use your own address. Sign in at `/admin/login` after this (an existing session needs a fresh sign-in to pick up the role).
-5. Start the app: `npm run dev` while developing, or `npm run build` and then `npm start` for a production run. Open the address printed in the terminal. To put it online, see Deploying below.
+5. Create an admin. The script asks for the email and the password (12 to 72 characters) in the terminal. The password is hidden while you type and only its bcrypt hash is saved:
+
+   ```bash
+   npm run db:create-admin
+   ```
+
+   Run it in a normal terminal (PowerShell, cmd, macOS or Linux terminal). Running it again with the same email sets a new password.
+6. Start the app: `npm run dev` while developing, or `npm run build` and then `npm start` for a production run. Open the address printed in the terminal.
 
 ## Scripts
 
 - `npm run dev`: development server
 - `npm run build` and `npm start`: production build and server
 - `npm run lint`: ESLint
-- `npm run check:stats`: checks the dashboard maths in `src/lib/stats.ts` (needs Node 22.18 or newer)
+- `npm run check:stats`: checks the dashboard maths in `src/lib/stats.ts`
+- `npm run db:schema`: creates the tables, triggers and functions from `db/schema.sql`
+- `npm run db:seed`: loads the sample data from `db/seed.sql`
+- `npm run db:create-admin`: creates an admin, or sets a new password for one
 
-## Deploying
+The `db:*` scripts read `DATABASE_URL` from `.env.local` (or from the environment).
 
-Deploy to any Node host, for example Vercel. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the host's environment settings. In Supabase, add the deployed address under Authentication, URL Configuration.
+## Deploying to Render
+
+The app runs as a normal, long-running Node.js server.
+
+1. Push the repository to GitHub, then in Render choose **New > Web Service** and connect the repository.
+2. Settings:
+   - **Runtime:** Node
+   - **Build command:** `npm install && npm run build`
+   - **Start command:** `npm run start`
+   - **Node version:** 22. `package.json` sets `"engines": { "node": "22.x" }`, which Render uses.
+3. Environment variables:
+   - `DATABASE_URL`: the Neon pooled connection string
+   - `SESSION_SECRET`: a long random secret (a different one from your local `.env.local`)
+4. Deploy. Run `npm run db:schema`, `npm run db:seed` and `npm run db:create-admin` once from your own computer against the same database; Render does not need to run them.
+
+There is no keep-alive job: when the app has been idle, Neon wakes the database on the next request (the first one can take a moment longer).
 
 ## Known limits
 
 This is a course prototype. The shortcuts that matter:
 
-- No spam protection on the report form. Anyone with the public key can call `submit_complaint`, so add rate limiting or a CAPTCHA before real use.
+- No spam protection on the report form. Anyone can submit complaints, so add rate limiting or a CAPTCHA before real use.
+- The admin login rate limit is kept in server memory: it resets when the server restarts and is not shared between several instances. It trusts the first `X-Forwarded-For` address.
+- A session cookie stays valid until it expires (8 hours), even if the admin account is deleted in the meantime.
 - The location is pinned with the browser's "current location" button, not by clicking on a map.
-- Photo uploads are limited to 5 MB JPG, PNG or WebP by the storage bucket. The complaint stores whatever `http(s)` photo URL it is given.
 - Tracking IDs come from one global counter, so the number does not restart each year.
 - The dashboard reads at most the newest 5000 complaints and totals them in the app. The admin table shows the newest 500 with no paging.
 
 See `docs/requirements-check.md` for the full requirements check and a longer list of limitations.
+
+## Future scope
+
+- **Photo upload**: attach a photo to a complaint. The `photo_url` column is already in the database but is not used yet; it needs file storage (for example an S3-compatible bucket) before the form can offer it again.
 
 ## Documentation
 
