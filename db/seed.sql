@@ -1,5 +1,5 @@
 -- EcoReport sample data: 20 complaints around Mysuru, Karnataka.
--- Run ONCE, after the migration (SQL Editor, or `supabase db reset`).
+-- Run ONCE, after db/schema.sql: npm run db:seed
 -- Names and contacts are fictional. Coordinates are approximate locality centres.
 -- Dates are relative to today (oldest 88 days ago, newest 3 days ago), so the
 -- "last 3 months" trend chart always looks alive.
