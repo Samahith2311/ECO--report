@@ -186,7 +186,16 @@ The app runs as a normal, long-running Node.js server. The live copy is at **htt
    - `SESSION_SECRET`: a long random secret (a different one from your local `.env.local`)
 4. Deploy. Run `npm run db:schema`, `npm run db:seed` and `npm run db:create-admin` once from your own computer against the same database; Render does not need to run them.
 
-There is no keep-alive job: when the app has been idle, Neon wakes the database on the next request (the first one can take a moment longer). On Render's free plan the web service also sleeps when idle, so the first visit after a quiet period can take up to about a minute.
+### Keeping the site awake
+
+On Render's free plan the web service sleeps when idle, so the first visit after a quiet period can take up to about a minute. Two small pieces keep it awake during the day:
+
+- `src/app/api/health/route.ts`: `GET /api/health` returns plain `ok` (status 200, `Cache-Control: no-store`). It does not touch the database, so the pings do not keep Neon's compute running or use up its free monthly quota. Neon still sleeps when idle and wakes on the next real request (the first one can take a moment longer).
+- `.github/workflows/keep-awake.yml`: a GitHub Actions workflow that calls `/api/health` every 10 minutes from 04:00 to 17:50 UTC (about 09:30 to 23:30 IST). It can also be run by hand from the Actions tab.
+
+The schedule is limited to waking hours on purpose, so the service stays within Render's free monthly instance hours. Outside those hours the site sleeps as before. GitHub may delay scheduled runs a little when it is busy.
+
+To turn it off, open the repository on GitHub, go to the **Actions** tab, select **Keep Render awake** and choose **Disable workflow**. Enable it again from the same place.
 
 After a deploy, check that `/`, `/report`, `/track` and `/dashboard` load, and that `/admin` sends you to `/admin/login`. Delete any test complaint afterwards with SQL, for example `delete from complaints where tracking_id = 'ECO-2026-0021';` (its history and actions go with it).
 
