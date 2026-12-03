@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pool } from "@/lib/db";
 import { connection } from "next/server";
-import { computeStats } from "@/lib/stats";
+import { computeStats, REJECTED_NOTE } from "@/lib/stats";
 import { STATUSES, STATUS_STYLE, type ComplaintStatus, type PublicComplaint } from "@/lib/complaints";
 import PageHeader from "@/components/ui/page-header";
 import StatCard from "@/components/ui/stat-card";
@@ -16,8 +16,6 @@ export const metadata: Metadata = { title: "Public dashboard" };
 
 const fmtAvg = (days: number | null) =>
   days === null ? "None yet" : days < 1 ? `${Math.round(days * 24)} hours` : `${days.toFixed(1)} days`;
-
-const share = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
 
 export default async function DashboardPage() {
   await connection(); // live numbers: render per request, not once at build time
@@ -78,28 +76,32 @@ export default async function DashboardPage() {
         </div>
       ) : (
         <div className="mt-8 space-y-6">
-          {/* Headline numbers: 2 per row on phones, 4 on desktop */}
-          <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <StatCard icon="clipboard" label="Total complaints" value={stats.total} note="All time" />
-            <StatCard
-              icon="check"
-              label="Resolved"
-              value={stats.resolved}
-              note={`${share(stats.resolved, stats.total)}% of all`}
-            />
-            <StatCard
-              icon="clock"
-              label="Still open"
-              value={stats.pending}
-              note={`${share(stats.pending, stats.total)}% of all`}
-            />
-            <StatCard
-              icon="calendar"
-              label="Time to resolve"
-              value={fmtAvg(stats.avgResolutionDays)}
-              note="Average, report to fix"
-            />
-          </dl>
+          {/* Headline numbers: 2 per row on phones (the last card takes the full row), 5 on desktop */}
+          <div>
+            <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1">
+              <StatCard icon="clipboard" label="Total complaints" value={stats.total} note="All time" />
+              <StatCard
+                icon="check"
+                label="Resolved"
+                value={stats.resolved}
+                note={`${stats.share.resolved}% of all`}
+              />
+              <StatCard
+                icon="clock"
+                label="In progress"
+                value={stats.inProgress}
+                note={`${stats.share.inProgress}% of all`}
+              />
+              <StatCard icon="x" label="Rejected" value={stats.rejected} note={`${stats.share.rejected}% of all`} />
+              <StatCard
+                icon="calendar"
+                label="Time to resolve"
+                value={fmtAvg(stats.avgResolutionDays)}
+                note="Average, report to fix"
+              />
+            </dl>
+            <p className="mt-3 text-sm text-muted">{REJECTED_NOTE}</p>
+          </div>
 
           <Charts stats={stats} />
 

@@ -5,7 +5,6 @@ import type { PublicComplaint } from "./complaints";
 export type Stats = {
   total: number;
   resolved: number;
-  pending: number; // not resolved and not rejected
   inProgress: number; // submitted + under review + action taken
   rejected: number;
   share: { resolved: number; inProgress: number; rejected: number }; // whole percentages, 100 in total
@@ -75,7 +74,6 @@ export function computeStats(rows: PublicComplaint[]): Stats {
   return {
     total: rows.length,
     resolved,
-    pending: inProgress,
     inProgress,
     rejected,
     share: { resolved: resolvedPct, inProgress: inProgressPct, rejected: rejectedPct },

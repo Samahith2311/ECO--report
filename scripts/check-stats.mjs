@@ -22,7 +22,6 @@ const s = computeStats([
 
 assert.equal(s.total, 4);
 assert.equal(s.resolved, 2);
-assert.equal(s.pending, 1); // under_review only: resolved and rejected don't count
 assert.equal(s.avgResolutionDays, 2);
 assert.deepEqual(s.byType, { noise: 3, air_pollution: 1 });
 assert.deepEqual(s.monthly, [ // Oct and Nov are filled with 0
@@ -41,7 +40,7 @@ const many = (counts) => computeStats(Object.entries(counts).flatMap(([status, n
 
 addsUp(empty);
 addsUp(s);
-assert.equal(s.inProgress, 1);
+assert.equal(s.inProgress, 1); // under_review only: resolved and rejected don't count
 assert.equal(s.rejected, 1);
 // Every mix of up to 12 complaints per group, so awkward rounding (thirds, sevenths) is covered.
 for (let r = 0; r <= 12; r++)
