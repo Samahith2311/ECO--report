@@ -21,7 +21,7 @@ const countBy = (rows: PublicComplaint[], key: (r: PublicComplaint) => string) =
   return out;
 };
 
-export const REJECTED_NOTE = "Rejected = reviewed, but not accepted. The reason is recorded.";
+export const REJECTED_NOTE = "Rejected = reviewed, but not accepted.";
 
 // Largest-remainder rounding: whole percentages that add up to exactly 100 (all 0 for no data).
 function percentages(counts: number[]) {
