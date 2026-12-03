@@ -144,7 +144,7 @@ function LiveNumbers({ stats }: { stats: Stats | null }) {
             </div>
             {parts.map(({ key, label, status }) => (
               <div key={key} className="flex flex-col justify-between">
-                <dt className="flex items-center gap-1.5 text-sm text-muted">
+                <dt className="flex flex-col items-start gap-1 text-sm text-muted">
                   <Icon
                     name={key === "inProgress" ? "clock" : STATUS_STYLE[status].icon}
                     className="h-4 w-4"
