@@ -12,7 +12,7 @@ The project first ran on Supabase and was migrated to Neon; the database design 
 
 - **Report** a problem in three short steps (the problem, place and time, your details) with inline checks and an optional map pin from the device's current location. The success screen shows a tracking ID with a copy button.
 - **Track** a complaint by its ID: current status in plain words, a timeline of every status change (with the steps still to come), and the actions the authorities recorded.
-- **Public dashboard**: totals, complaints by status and by type, a monthly trend, average time to resolve, the most reported places and a map.
+- **Public dashboard**: total, resolved, in progress and rejected counts (they add up to the total, and the percentages to 100), complaints by status and by type, a monthly trend, average time to resolve, the most reported places and a map.
 - **Admin area**: complaint list with status and type filters and a quick search, and a detail page to change the status, record actions (interventions) and give a reason when a complaint is rejected.
 - **Accessible design**: WCAG AA colour contrast, 44px touch targets, keyboard focus rings, a skip link, screen-reader labels, loading skeletons, friendly error states and reduced motion when the device asks for it.
 
@@ -163,7 +163,7 @@ You need Node.js 22 (22.18 or newer) and a free [Neon](https://neon.tech) accoun
 - `npm run dev`: development server
 - `npm run build` and `npm start`: production build and server
 - `npm run lint`: ESLint
-- `npm run check:stats`: checks the dashboard maths in `src/lib/stats.ts`
+- `npm run check:stats`: checks the landing and dashboard maths in `src/lib/stats.ts` (resolved + in progress + rejected equals the total, percentages add up to 100)
 - `npm run db:schema`: creates the tables, triggers and functions from `db/schema.sql`
 - `npm run db:seed`: loads the sample data from `db/seed.sql`
 - `npm run db:create-admin`: creates an admin, or sets a new password for one
