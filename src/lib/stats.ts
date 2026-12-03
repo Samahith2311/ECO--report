@@ -6,6 +6,9 @@ export type Stats = {
   total: number;
   resolved: number;
   pending: number; // not resolved and not rejected
+  inProgress: number; // submitted + under review + action taken
+  rejected: number;
+  share: { resolved: number; inProgress: number; rejected: number }; // whole percentages, 100 in total
   byType: Record<string, number>;
   byStatus: Record<string, number>;
   monthly: { month: string; count: number }[]; // "2026-11", months with no complaints filled with 0
@@ -18,6 +21,21 @@ const countBy = (rows: PublicComplaint[], key: (r: PublicComplaint) => string) =
   for (const r of rows) out[key(r)] = (out[key(r)] ?? 0) + 1;
   return out;
 };
+
+export const REJECTED_NOTE = "Rejected = reviewed, but not accepted. The reason is recorded.";
+
+// Largest-remainder rounding: whole percentages that add up to exactly 100 (all 0 for no data).
+function percentages(counts: number[]) {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) return counts.map(() => 0);
+  const out = counts.map((c) => Math.floor((c * 100) / total));
+  counts
+    .map((c, i) => ({ i, rest: (c * 100) % total }))
+    .sort((a, b) => b.rest - a.rest || a.i - b.i)
+    .slice(0, 100 - out.reduce((a, b) => a + b, 0))
+    .forEach(({ i }) => out[i]++);
+  return out;
+}
 
 export function computeStats(rows: PublicComplaint[]): Stats {
   const byStatus = countBy(rows, (r) => r.status);
@@ -49,10 +67,18 @@ export function computeStats(rows: PublicComplaint[]): Stats {
     locs.set(k, entry);
   }
 
+  const resolved = byStatus.resolved ?? 0;
+  const rejected = byStatus.rejected ?? 0;
+  const inProgress = (byStatus.submitted ?? 0) + (byStatus.under_review ?? 0) + (byStatus.action_taken ?? 0);
+  const [resolvedPct, inProgressPct, rejectedPct] = percentages([resolved, inProgress, rejected]);
+
   return {
     total: rows.length,
-    resolved: byStatus.resolved ?? 0,
-    pending: rows.length - (byStatus.resolved ?? 0) - (byStatus.rejected ?? 0),
+    resolved,
+    pending: inProgress,
+    inProgress,
+    rejected,
+    share: { resolved: resolvedPct, inProgress: inProgressPct, rejected: rejectedPct },
     byType: countBy(rows, (r) => r.complaint_type),
     byStatus,
     monthly,
