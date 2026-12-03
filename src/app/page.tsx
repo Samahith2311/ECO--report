@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { pool } from "@/lib/db";
 import { connection } from "next/server";
-import { computeStats, type Stats } from "@/lib/stats";
-import type { PublicComplaint } from "@/lib/complaints";
+import { computeStats, REJECTED_NOTE, type Stats } from "@/lib/stats";
+import { STATUS_STYLE, type PublicComplaint } from "@/lib/complaints";
 import { Icon, type IconName } from "@/components/ui/icons";
 import RetryButton from "@/components/ui/retry-button";
 
@@ -104,6 +104,13 @@ export default async function Home() {
   );
 }
 
+// The three parts of the total, in bar order. Icons and labels back up the colours.
+const parts = [
+  { key: "resolved", label: "Resolved", status: "resolved" },
+  { key: "inProgress", label: "In progress", status: "under_review" },
+  { key: "rejected", label: "Rejected", status: "rejected" },
+] as const;
+
 // Live counters panel. Three states: numbers, "no complaints yet", or an error with retry.
 function LiveNumbers({ stats }: { stats: Stats | null }) {
   if (!stats) {
@@ -119,8 +126,6 @@ function LiveNumbers({ stats }: { stats: Stats | null }) {
     );
   }
 
-  const resolvedShare = stats.total ? Math.round((stats.resolved / stats.total) * 100) : 0;
-
   return (
     <section aria-labelledby="live-heading" className="card p-6 sm:p-8">
       <h2 id="live-heading" className="flex items-center gap-2 font-sans text-sm font-semibold text-muted">
@@ -132,40 +137,60 @@ function LiveNumbers({ stats }: { stats: Stats | null }) {
         <p className="mt-4 text-lg text-ink">No complaints yet. Be the first to report a problem.</p>
       ) : (
         <>
-          {/* 2 columns on phones and in the desktop side panel, 3 across on tablets */}
-          <dl className="mt-4 grid grid-cols-2 items-end gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-2">
-            <div className="col-span-2 sm:col-span-1 lg:col-span-2">
+          <dl className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5">
+            <div className="col-span-3">
               <dt className="text-base text-muted">Complaints reported</dt>
               <dd className="font-display text-5xl font-semibold text-brand-900 sm:text-6xl">{stats.total}</dd>
             </div>
-            <div>
-              <dt className="flex items-center gap-1.5 text-sm text-muted">
-                <Icon name="check" className="h-4 w-4 text-brand-600" />
-                Resolved
-              </dt>
-              <dd className="mt-1 text-3xl font-semibold text-ink">{stats.resolved}</dd>
-            </div>
-            <div>
-              <dt className="flex items-center gap-1.5 text-sm text-muted">
-                <Icon name="clock" className="h-4 w-4 text-muted" />
-                Still open
-              </dt>
-              <dd className="mt-1 text-3xl font-semibold text-ink">{stats.pending}</dd>
-            </div>
+            {parts.map(({ key, label, status }) => (
+              <div key={key} className="flex flex-col justify-between">
+                <dt className="flex items-center gap-1.5 text-sm text-muted">
+                  <Icon
+                    name={key === "inProgress" ? "clock" : STATUS_STYLE[status].icon}
+                    className="h-4 w-4"
+                    style={{ color: STATUS_STYLE[status].color }}
+                  />
+                  {label}
+                </dt>
+                <dd className="mt-1 text-3xl font-semibold text-ink">{stats[key]}</dd>
+              </div>
+            ))}
           </dl>
 
           <div className="mt-6">
             <div className="flex justify-between text-sm">
               <span className="text-muted">Resolved so far</span>
-              <span className="font-semibold text-ink">{resolvedShare}%</span>
+              <span className="font-semibold text-ink">{stats.share.resolved}%</span>
             </div>
             <div
-              className="mt-2 h-2.5 overflow-hidden rounded-full bg-brand-50"
+              className="mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full"
               role="img"
-              aria-label={`${resolvedShare}% of complaints resolved`}
+              aria-label={parts.map((p) => `${p.label}: ${stats[p.key]} (${stats.share[p.key]}%)`).join(", ")}
             >
-              <div className="h-full rounded-full bg-brand-500" style={{ width: `${resolvedShare}%` }} />
+              {parts
+                .filter((p) => stats[p.key] > 0)
+                .map((p) => (
+                  <div
+                    key={p.key}
+                    className="min-w-1 basis-0"
+                    style={{ flexGrow: stats[p.key], backgroundColor: STATUS_STYLE[p.status].color }}
+                  />
+                ))}
             </div>
+            {/* Legend in the same order as the bar, so no segment relies on colour alone */}
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+              {parts.map((p) => (
+                <li key={p.key} className="flex items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: STATUS_STYLE[p.status].color }}
+                    aria-hidden="true"
+                  />
+                  {p.label} {stats.share[p.key]}%
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm text-muted">{REJECTED_NOTE}</p>
           </div>
         </>
       )}
