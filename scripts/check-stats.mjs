@@ -51,7 +51,7 @@ for (let r = 0; r <= 12; r++)
 assert.equal(many({ submitted: 1, under_review: 2, action_taken: 3 }).inProgress, 6);
 // Largest remainder: the spare point goes to the biggest fraction, ties to the first.
 assert.deepEqual(many({ resolved: 1, submitted: 1, rejected: 1 }).share, { resolved: 34, inProgress: 33, rejected: 33 });
-assert.deepEqual(many({ resolved: 1, submitted: 1, rejected: 4 }).share, { resolved: 17, inProgress: 16, rejected: 67 });
+assert.deepEqual(many({ resolved: 1, submitted: 1, rejected: 4 }).share, { resolved: 17, inProgress: 17, rejected: 66 });
 assert.deepEqual(many({ resolved: 7, submitted: 11, rejected: 2 }).share, { resolved: 35, inProgress: 55, rejected: 10 });
 
 console.log("stats ok");
